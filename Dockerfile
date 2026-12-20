@@ -32,7 +32,11 @@
 # 那次 fork/TLS 问题的影响, 用上游 release 即可, 不必跟着源码重编。
 # (lume-lan 需要重编是因为它要主动打对端; 两者需求不同, 别照抄。)
 FROM alpine:3.20 AS fetch
-RUN apk add --no-cache ca-certificates curl tar
+# APK_MIRROR: apk 仓库镜像（国内构建传 mirrors.aliyun.com 之类; 默认官方 CDN,
+# 公开仓保持中性, 见 cicdkit 项目 build_args）。
+ARG APK_MIRROR=dl-cdn.alpinelinux.org
+RUN sed -i "s|dl-cdn.alpinelinux.org|${APK_MIRROR}|g" /etc/apk/repositories \
+    && apk add --no-cache ca-certificates curl tar
 # lume 版本。升到 v0.12.2 的两个理由:
 #   1) v0.12.2 起 http_* 返回 headers, 且带位运算(& ^ << >> / bitor);
 #   2) 旧版(<=v0.11)与新版 lume-core/lib 不匹配 —— crm 的 peer 用到
@@ -45,7 +49,10 @@ RUN curl -sSfL "https://raw.githubusercontent.com/erishen/lume/${LUME_VERSION}/i
 
 # ---- 运行时(alpine, 极小) ----
 FROM alpine:3.20
-RUN apk add --no-cache ca-certificates curl openssl
+# ARG 不跨 stage, 每个用到镜像源的 stage 都要重声明。
+ARG APK_MIRROR=dl-cdn.alpinelinux.org
+RUN sed -i "s|dl-cdn.alpinelinux.org|${APK_MIRROR}|g" /etc/apk/repositories \
+    && apk add --no-cache ca-certificates curl openssl
 COPY --from=fetch /usr/local/bin/lume /usr/local/bin/lume
 
 WORKDIR /app
